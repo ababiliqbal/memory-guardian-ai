@@ -13,12 +13,9 @@ if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
 }
 
 // 1. Klien Standar (Publik/Frontend)
-// Digunakan jika ada kebutuhan membaca data non-sensitif langsung dari komponen klien (opsional dalam MVP ini)
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 // 2. Klien Administrator (Backend API Routes / Server-side)
-// Memiliki hak akses absolut (bypass RLS). Digunakan mutlak untuk operasi injeksi Vector Embeddings, 
-// pembersihan NLP, dan pencarian Cosine Similarity oleh mesin LangChain.
 export const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
     auth: {
         persistSession: false, // Dimatikan karena API Routes bersifat stateless
