@@ -9,6 +9,9 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@huggingface/inference": "^4.13.21",
+    "@langchain/core": "^1.2.1",
+    "@langchain/google-genai": "^2.2.0",
     "@supabase/supabase-js": "^2.109.0",
     "next": "16.2.9",
     "react": "19.2.4",
