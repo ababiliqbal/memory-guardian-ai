@@ -18,7 +18,7 @@ export default function SeniorExtractionRoom() {
     const [isChatMode, setIsChatMode] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [formData, setFormData] = useState({
-        jenjang: "SMA",
+        jenjang: "SMK",
         nama: "",
         mapel: "",
         lamaMengajar: "",
@@ -490,10 +490,7 @@ export default function SeniorExtractionRoom() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2.5">
                             <label className="text-sm font-semibold text-slate-700">Jenjang Pendidikan</label>
-                            <select name="jenjang" value={formData.jenjang} onChange={handleInputChange} className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors cursor-pointer text-slate-700">
-                                <option value="SMA">SMA / Sederajat</option>
-                                <option value="SMK">SMK / Sederajat</option>
-                            </select>
+                            <input type="text" value="SMK / Sederajat" readOnly className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-medium cursor-not-allowed select-none focus:outline-none" />
                         </div>
                         <div className="space-y-2.5">
                             <label className="text-sm font-semibold text-slate-700">Lama Mengajar (Tahun)</label>
