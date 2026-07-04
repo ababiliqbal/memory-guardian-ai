@@ -36,6 +36,8 @@ export default function SeniorExtractionRoom() {
     const [modalMessage, setModalMessage] = useState<string | null>(null);
     const [showConfirmEnd, setShowConfirmEnd] = useState(false);
     const [isFormMounted, setIsFormMounted] = useState(false);
+    const [hasSavedMidway, setHasSavedMidway] = useState(false);
+    const [showMidwayOptions, setShowMidwayOptions] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
     // Referensi Perekam Suara
@@ -78,14 +80,42 @@ export default function SeniorExtractionRoom() {
     useEffect(() => {
         const userMessageCount = messages.filter((m) => m.sender === "user").length;
 
-        // Pelatuk otomatis saat batas 4 siklus tercapai dan AI selesai merespons penutupan
-        if (userMessageCount >= 4 && !isAiTyping && !isExtracting) {
-            const timer = setTimeout(() => {
-                handleEndSession();
-            }, 7000); // Penundaan 7 detik untuk memberikan ruang baca visual narasumber
-            return () => clearTimeout(timer);
+        // Pelatuk otomatis saat batas 4 siklus tercapai dan AI selesai merespons
+        if (userMessageCount === 4 && !isAiTyping && !isExtracting && !hasSavedMidway) {
+            handleMidwaySave();
         }
-    }, [messages, isAiTyping]);
+    }, [messages, isAiTyping, isExtracting, hasSavedMidway]);
+
+    const handleMidwaySave = async () => {
+        setHasSavedMidway(true);
+        setIsExtracting(true);
+        setModalMessage("Tunggu sebentar... Data wawancara sedang disimpan secara otomatis.");
+
+        try {
+            const response = await fetch("/api/extract", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    sessionId,
+                    metadata: formData,
+                    messages,
+                }),
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                setModalMessage(null); // Tutup notif tunggu
+                setShowMidwayOptions(true); // Munculkan modal pilihan
+            } else {
+                setModalMessage("Gagal menyimpan data otomatis: " + result.message);
+            }
+        } catch (error) {
+            setModalMessage("Koneksi terputus saat menyimpan otomatis.");
+        } finally {
+            setIsExtracting(false);
+        }
+    };
 
     // Handler Form (Modul 1)
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -416,6 +446,40 @@ export default function SeniorExtractionRoom() {
                         </div>
                     </div>
                 </div>
+
+                {/* Modal Pilihan Lanjut/Akhiri setelah 4 respon */}
+                {showMidwayOptions && (
+                    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+                        <div className="bg-[#1f2937] w-full max-w-sm rounded-2xl p-6 shadow-2xl relative overflow-hidden flex flex-col">
+                            <div className="relative z-10">
+                                <h3 className="font-sans font-semibold text-lg text-white mb-3 tracking-wide">
+                                    Data Tersimpan
+                                </h3>
+                                <p className="text-gray-300 text-[15px] leading-relaxed mb-6">
+                                    Data wawancara sejauh ini telah berhasil disimpan. Apakah Anda ingin melanjutkan wawancara atau mengakhiri sesi sekarang?
+                                </p>
+                                <div className="flex justify-end gap-3">
+                                    <button
+                                        onClick={() => setShowMidwayOptions(false)}
+                                        className="bg-transparent border border-gray-500 hover:bg-gray-700 text-white px-5 py-2 rounded-xl text-sm font-medium transition-colors"
+                                    >
+                                        Lanjutkan
+                                    </button>
+                                    <button
+                                        onClick={() => {
+                                            setShowMidwayOptions(false);
+                                            sessionStorage.removeItem("sessionId");
+                                            router.push("/");
+                                        }}
+                                        className="bg-[#102a71] hover:bg-[#1a388a] text-white px-5 py-2 rounded-xl text-sm font-medium transition-colors shadow-sm"
+                                    >
+                                        Akhiri Sesi
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
 
                 {/* Modal Konfirmasi Akhiri Sesi */}
                 {showConfirmEnd && (

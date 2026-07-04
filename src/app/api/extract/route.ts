@@ -41,6 +41,9 @@ export async function POST(req: Request) {
         const embeddingVector = Array.isArray(output[0]) ? output[0] : output;
 
         // 3. Penyisipan Permanen ke Supabase pgvector
+        // Hapus data lama dengan session_id yang sama untuk memperbarui (jika ada)
+        await supabaseAdmin.from("tacit_knowledge").delete().eq("session_id", sessionId);
+
         const { error } = await supabaseAdmin
             .from("tacit_knowledge")
             .insert([
