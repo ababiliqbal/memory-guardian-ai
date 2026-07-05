@@ -15,7 +15,7 @@ export default function SeniorExtractionRoom() {
 
     // Evaluasi kelengkapan sesi berdasarkan jumlah interaksi (Min. 2 siklus untuk MVP)
     const userMessageCount = messages.filter((m) => m.sender === "user").length;
-    const isSessionComplete = userMessageCount >= 2 && !isAiTyping;
+    const isSessionComplete = userMessageCount >= 4 && !isAiTyping;
 
     return (
         <>
