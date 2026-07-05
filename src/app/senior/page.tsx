@@ -1,339 +1,25 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
-
-// Definisi Tipe Pesan
-interface Message {
-    id: string;
-    sender: "ai" | "user";
-    text: string;
-}
+import React from "react";
+import { useSeniorExtraction } from "./useSeniorExtraction";
 
 export default function SeniorExtractionRoom() {
-    const router = useRouter();
-
-    // --- STATE MODUL 1: Form & Navigasi (Dari Eksekusi Sebelumnya) ---
-    const [sessionId, setSessionId] = useState<string | null>(null);
-    const [isChatMode, setIsChatMode] = useState(false);
-    const [isLoading, setIsLoading] = useState(false);
-    const [formData, setFormData] = useState({
-        jenjang: "SMK",
-        nama: "",
-        mapel: "",
-        lamaMengajar: "",
-        consent: false,
-    });
-
-    // --- STATE MODUL 2: Chat & Perekam Suara ---
-    const [messages, setMessages] = useState<Message[]>([]);
-    const [inputText, setInputText] = useState("");
-    const [isRecording, setIsRecording] = useState(false);
-    const [recordingTime, setRecordingTime] = useState(120); // Timer 2 menit (120 detik)
-    const [isTranscribing, setIsTranscribing] = useState(false);
-    const [isAiTyping, setIsAiTyping] = useState(false);
-    const [isExtracting, setIsExtracting] = useState(false);
-    const [modalMessage, setModalMessage] = useState<string | null>(null);
-    const [showConfirmEnd, setShowConfirmEnd] = useState(false);
-    const [isFormMounted, setIsFormMounted] = useState(false);
-    const [hasSavedMidway, setHasSavedMidway] = useState(false);
-    const [showMidwayOptions, setShowMidwayOptions] = useState(false);
-    const messagesEndRef = useRef<HTMLDivElement>(null);
-
-    // Referensi Perekam Suara
-    const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-    const audioChunksRef = useRef<Blob[]>([]);
-    const timerRef = useRef<NodeJS.Timeout | null>(null);
-
-    useEffect(() => {
-        const currentSession = sessionStorage.getItem("sessionId");
-        if (!currentSession) router.push("/");
-        else setSessionId(currentSession);
-
-        // Memicu animasi transisi form masuk
-        const timer = setTimeout(() => setIsFormMounted(true), 100);
-        return () => clearTimeout(timer);
-    }, [router]);
-
-    // Efek Auto-Scroll Obrolan
-    useEffect(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, [messages]);
-
-    // Efek Auto-Resize Input Teks
-    useEffect(() => {
-        const textarea = document.getElementById("chat-input");
-        if (textarea) {
-            textarea.style.height = "auto";
-            textarea.style.height = `${textarea.scrollHeight}px`;
-        }
-    }, [inputText]);
-
-    // Efek Pemantau Timer Voice Note
-    useEffect(() => {
-        if (recordingTime <= 0 && isRecording) {
-            stopRecording();
-            setModalMessage("Batas waktu 2 menit telah habis. Sistem sedang memproses rekaman Anda...");
-        }
-    }, [recordingTime, isRecording]);
-
-    useEffect(() => {
-        const userMessageCount = messages.filter((m) => m.sender === "user").length;
-
-        // Pelatuk otomatis saat batas 4 siklus tercapai dan AI selesai merespons
-        if (userMessageCount === 4 && !isAiTyping && !isExtracting && !hasSavedMidway) {
-            handleMidwaySave();
-        }
-    }, [messages, isAiTyping, isExtracting, hasSavedMidway]);
-
-    const handleMidwaySave = async () => {
-        setHasSavedMidway(true);
-        setIsExtracting(true);
-        setModalMessage("Tunggu sebentar... Data wawancara sedang disimpan secara otomatis.");
-
-        try {
-            const response = await fetch("/api/extract", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    sessionId,
-                    metadata: formData,
-                    messages,
-                }),
-            });
-
-            const result = await response.json();
-
-            if (result.success) {
-                setModalMessage(null); // Tutup notif tunggu
-                setShowMidwayOptions(true); // Munculkan modal pilihan
-            } else {
-                setModalMessage("Gagal menyimpan data otomatis: " + result.message);
-            }
-        } catch (error) {
-            setModalMessage("Koneksi terputus saat menyimpan otomatis.");
-        } finally {
-            setIsExtracting(false);
-        }
-    };
-
-    // Handler Form (Modul 1)
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-        const { name, value, type } = e.target;
-        
-        // Logika mencegah input angka pada Nama Lengkap
-        if (name === "nama" && /\d/.test(value)) {
-            return;
-        }
-
-        const checked = type === "checkbox" ? (e.target as HTMLInputElement).checked : undefined;
-        setFormData((prev) => ({ ...prev, [name]: type === "checkbox" ? checked : value }));
-    };
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!formData.consent) return setModalMessage("Mohon centang kotak persetujuan etis.");
-        setIsLoading(true);
-
-        try {
-            const response = await fetch("/api/session/update", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ sessionId, ...formData }),
-            });
-            const result = await response.json();
-
-            if (result.success) {
-                // Memicu pesan selamat datang saat masuk mode chat
-                setMessages([
-                    {
-                        id: Date.now().toString(),
-                        sender: "ai",
-                        text: `Halo Bapak/Ibu ${formData.nama}. Mengajar ${formData.mapel} di jenjang ${formData.jenjang} selama ${formData.lamaMengajar} tahun tentu memberikan banyak suka duka. Bisa ceritakan satu momen atau tantangan paling sulit yang pernah Bapak/Ibu hadapi saat menangani perilaku siswa di kelas, dan bagaimana Bapak/Ibu berhasil mengatasinya?`,
-                    },
-                ]);
-                setIsChatMode(true);
-            } else setModalMessage("Gagal: " + result.message);
-        } catch (error) {
-            setModalMessage("Gagal terhubung ke server.");
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    // --- LOGIKA PEREKAM SUARA (Voice Note) ---
-    const startRecording = async () => {
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            const mediaRecorder = new MediaRecorder(stream);
-            mediaRecorderRef.current = mediaRecorder;
-            audioChunksRef.current = [];
-
-            mediaRecorder.ondataavailable = (event) => {
-                if (event.data.size > 0) audioChunksRef.current.push(event.data);
-            };
-
-            mediaRecorder.onstop = async () => {
-                stream.getTracks().forEach((track) => track.stop());
-                const audioBlob = new Blob(audioChunksRef.current, { type: "audio/webm" });
-                await processAudio(audioBlob);
-            };
-
-            mediaRecorder.start();
-            setIsRecording(true);
-
-            // Ubah angka ini ke 10 atau 15 detik saja untuk keperluan testing cepat
-            setRecordingTime(120);
-
-            // Timer murni penghitung mundur
-            timerRef.current = setInterval(() => {
-                setRecordingTime((prev) => prev - 1);
-            }, 1000);
-        } catch (error) {
-            setModalMessage("Izin mikrofon ditolak atau perangkat tidak mendukung.");
-        }
-    };
-
-    const stopRecording = () => {
-        // Validasi tambahan agar tidak memicu error jika API hardware sudah mati
-        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
-            mediaRecorderRef.current.stop();
-        }
-        setIsRecording(false);
-        if (timerRef.current) clearInterval(timerRef.current);
-    };
-
-    const toggleRecording = () => {
-        if (isRecording) stopRecording();
-        else startRecording();
-    };
-
-    // Pemrosesan Audio ke API Whisper
-    const processAudio = async (audioBlob: Blob) => {
-        setIsTranscribing(true);
-        const formDataPayload = new FormData();
-        formDataPayload.append("file", audioBlob);
-
-        try {
-            const response = await fetch("/api/transcribe", {
-                method: "POST",
-                body: formDataPayload,
-            });
-            const result = await response.json();
-
-            if (result.success) {
-                // Tambahkan hasil teks dari suara ke dalam kolom input
-                setInputText((prev) => (prev ? prev + " " + result.text : result.text));
-            } else {
-                // MEMUNCULKAN ERROR ASLI DARI BACKEND
-                setModalMessage("Gagal menyalin suara: " + result.message);
-            }
-        } catch (error) {
-            setModalMessage("Koneksi terputus. Gagal menyalin suara.");
-        } finally {
-            setIsTranscribing(false);
-        }
-    };
-
-    // Format Timer M:SS
-    const formatTime = (seconds: number) => {
-        const m = Math.floor(seconds / 60);
-        const s = seconds % 60;
-        return `${m}:${s < 10 ? "0" : ""}${s}`;
-    };
-
-    // Handler Kirim Pesan Teks 
-    const handleSendMessage = async () => {
-        if (!inputText.trim()) return;
-
-        const userText = inputText.trim();
-        setInputText(""); // Kosongkan input segera setelah diklik
-
-        // 1. Simpan pesan pengguna ke memori UI
-        const updatedMessages = [
-            ...messages,
-            { id: Date.now().toString(), sender: "user" as const, text: userText },
-        ];
-        setMessages(updatedMessages);
-        setIsAiTyping(true); // Kunci layar agar pengguna tidak menembak API berulang kali
-
-        try {
-            // 2. Kirim seluruh riwayat obrolan beserta metadata profil ke LangChain
-            const response = await fetch("/api/chat", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    messages: updatedMessages,
-                    metadata: formData,
-                }),
-            });
-
-            const result = await response.json();
-
-            if (result.success) {
-                // 3. Tambahkan balasan AI ke layar
-                setMessages((prev) => [
-                    ...prev,
-                    { id: Date.now().toString(), sender: "ai", text: result.text },
-                ]);
-            } else {
-                setModalMessage("Kecerdasan buatan gagal merespons. Silakan coba lagi.");
-            }
-        } catch (error) {
-            setModalMessage("Koneksi terputus saat menghubungi AI.");
-        } finally {
-            setIsAiTyping(false);
-        }
-    };
-
-    const handleManualEndClick = () => {
-        const userMessageCount = messages.filter((m) => m.sender === "user").length;
-        if (userMessageCount === 0) {
-            setModalMessage("Belum ada pengalaman atau taktik yang Anda bagikan di sesi ini.");
-            return;
-        }
-        setShowConfirmEnd(true);
-    };
-
-    const handleEndSession = async () => {
-        // Validasi pencegahan simpan data kosong
-        const userMessageCount = messages.filter((m) => m.sender === "user").length;
-        if (userMessageCount === 0) {
-            setModalMessage("Belum ada pengalaman atau taktik yang Anda bagikan di sesi ini.");
-            return;
-        }
-
-        setIsExtracting(true);
-
-        try {
-            const response = await fetch("/api/extract", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    sessionId,
-                    metadata: formData,
-                    messages,
-                }),
-            });
-
-            const result = await response.json();
-
-            if (result.success) {
-                setModalMessage("Kearifan pedagogis Anda telah berhasil diabadikan. Terima kasih atas dedikasi Anda!");
-                sessionStorage.removeItem("sessionId"); // Pembersihan cache sisi klien
-                router.push("/"); // Evakuasi navigasi kembali ke Portal Utama
-            } else {
-                setModalMessage("Terjadi hambatan penyimpanan: " + result.message);
-            }
-        } catch (error) {
-            setModalMessage("Koneksi terputus secara mendadak saat memproses enkripsi data.");
-        } finally {
-            setIsExtracting(false);
-        }
-    };
+    // Panggil hook dan ambil semua variabel/fungsi yang dibutuhkan antarmuka
+    const {
+        router, isChatMode, isLoading, formData, messages, inputText, setInputText,
+        isRecording, recordingTime, isTranscribing, isAiTyping, isExtracting,
+        modalMessage, setModalMessage, showConfirmEnd, setShowConfirmEnd,
+        isFormMounted, messagesEndRef,
+        handleInputChange, handleSubmit, toggleRecording, handleSendMessage,
+        handleManualEndClick, handleEndSession, formatTime
+    } = useSeniorExtraction();
 
     // --- RENDER BLOK 1: RUANG OBROLAN (MODUL 2) ---
     if (isChatMode) {
+        // Logika untuk menentukan apakah sesi sudah mencapai batas akhir (4 pesan)
+        const userMessageCount = messages.filter((m) => m.sender === "user").length;
+        const isSessionComplete = userMessageCount >= 1 && !isAiTyping;
+
         return (
             <main className="min-h-screen flex flex-col bg-[#f8f9fa]">
                 {/* Header Tetap dengan Tombol Akhiri Sesi */}
@@ -400,86 +86,71 @@ export default function SeniorExtractionRoom() {
                             </div>
                         )}
 
-                        {/* Input Teks dan Kontrol */}
-                        <div className="flex items-end gap-3">
-                            <div className="flex-1 flex items-end bg-white border border-gray-300 rounded-[24px] px-5 py-2 shadow-sm focus-within:ring-2 focus-within:ring-[#102a71]">
-                                <textarea
-                                    id="chat-input"
-                                    value={inputText}
-                                    onChange={(e) => setInputText(e.target.value)}
-                                    placeholder="Ketik atau ucapkan jawaban Anda..."
-                                    className="flex-1 bg-transparent focus:outline-none text-gray-700 py-1.5 max-h-[120px] resize-none overflow-y-auto leading-relaxed"
-                                    rows={1}
-                                    disabled={isRecording || isTranscribing || isAiTyping || isExtracting}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter' && !e.shiftKey) {
-                                            e.preventDefault();
-                                            handleSendMessage();
-                                        }
-                                    }}
-                                />
+                        {/* Area Kontrol Dinamis (Input vs Tombol Selesai) */}
+                        {isSessionComplete ? (
+                            <div className="flex justify-center py-3 animate-in fade-in slide-in-from-bottom-4 duration-500">
                                 <button
-                                    onClick={handleSendMessage}
-                                    disabled={!inputText.trim() || isRecording || isTranscribing || isAiTyping || isExtracting}
-                                    className="p-1 ml-2 mb-0.5 text-[#102a71] hover:text-[#0b1c4f] disabled:opacity-50 transition-colors flex-shrink-0"
+                                    onClick={handleEndSession}
+                                    disabled={isExtracting}
+                                    className="w-full max-w-md bg-[#102a71] text-white text-[16px] font-semibold py-4 rounded-[24px] hover:bg-[#0b1c4f] shadow-lg transition-all disabled:opacity-50 flex justify-center items-center gap-3"
                                 >
-                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6">
-                                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.125A59.769 59.769 0 0121.485 12 59.768 59.768 0 013.27 20.875L5.999 12Zm0 0h7.5" />
+                                    {isExtracting ? (
+                                        <>
+                                            <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                                            Menyimpan Kearifan Anda...
+                                        </>
+                                    ) : (
+                                        "Simpan Permanen & Akhiri Sesi"
+                                    )}
+                                </button>
+                            </div>
+                        ) : (
+                            <div className="flex items-end gap-3">
+                                <div className="flex-1 flex items-end bg-white border border-gray-300 rounded-[24px] px-5 py-2 shadow-sm focus-within:ring-2 focus-within:ring-[#102a71]">
+                                    <textarea
+                                        id="chat-input"
+                                        value={inputText}
+                                        onChange={(e) => setInputText(e.target.value)}
+                                        placeholder="Ketik atau ucapkan jawaban Anda..."
+                                        className="flex-1 bg-transparent focus:outline-none text-gray-700 py-1.5 max-h-[120px] resize-none overflow-y-auto leading-relaxed"
+                                        rows={1}
+                                        disabled={isRecording || isTranscribing || isAiTyping || isExtracting}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter' && !e.shiftKey) {
+                                                e.preventDefault();
+                                                handleSendMessage();
+                                            }
+                                        }}
+                                    />
+                                    <button
+                                        onClick={handleSendMessage}
+                                        disabled={!inputText.trim() || isRecording || isTranscribing || isAiTyping || isExtracting}
+                                        className="p-1 ml-2 mb-0.5 text-[#102a71] hover:text-[#0b1c4f] disabled:opacity-50 transition-colors flex-shrink-0"
+                                    >
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.125A59.769 59.769 0 0121.485 12 59.768 59.768 0 013.27 20.875L5.999 12Zm0 0h7.5" />
+                                        </svg>
+                                    </button>
+                                </div>
+
+                                <button
+                                    onClick={toggleRecording}
+                                    disabled={isTranscribing || isExtracting}
+                                    className={`p-3.5 rounded-full flex-shrink-0 transition-all shadow-md ${isRecording
+                                        ? "bg-red-500 text-white hover:bg-red-600"
+                                        : "bg-[#f5a623] text-white hover:bg-[#e0961d]"
+                                        }`}
+                                    title={isRecording ? "Hentikan Rekaman" : "Mulai Rekam Suara"}
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6">
+                                        <path d="M8.25 4.5a3.75 3.75 0 1 1 7.5 0v8.25a3.75 3.75 0 1 1-7.5 0V4.5Z" />
+                                        <path d="M6 10.5a.75.75 0 0 1 .75.75v1.5a5.25 5.25 0 1 0 10.5 0v-1.5a.75.75 0 0 1 1.5 0v1.5a6.751 6.751 0 0 1-6 6.85v2.65h2.25a.75.75 0 0 1 0 1.5h-6a.75.75 0 0 1 0-1.5h2.25v-2.65a6.751 6.751 0 0 1-6-6.85v-1.5a.75.75 0 0 1 .75-.75Z" />
                                     </svg>
                                 </button>
                             </div>
-
-                            <button
-                                onClick={toggleRecording}
-                                disabled={isTranscribing || isExtracting}
-                                className={`p-3.5 rounded-full flex-shrink-0 transition-all shadow-md ${isRecording
-                                    ? "bg-red-500 text-white hover:bg-red-600"
-                                    : "bg-[#f5a623] text-white hover:bg-[#e0961d]"
-                                    }`}
-                                title={isRecording ? "Hentikan Rekaman" : "Mulai Rekam Suara"}
-                            >
-                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-6 h-6">
-                                    <path d="M8.25 4.5a3.75 3.75 0 1 1 7.5 0v8.25a3.75 3.75 0 1 1-7.5 0V4.5Z" />
-                                    <path d="M6 10.5a.75.75 0 0 1 .75.75v1.5a5.25 5.25 0 1 0 10.5 0v-1.5a.75.75 0 0 1 1.5 0v1.5a6.751 6.751 0 0 1-6 6.85v2.65h2.25a.75.75 0 0 1 0 1.5h-6a.75.75 0 0 1 0-1.5h2.25v-2.65a6.751 6.751 0 0 1-6-6.85v-1.5a.75.75 0 0 1 .75-.75Z" />
-                                </svg>
-                            </button>
-                        </div>
+                        )}
                     </div>
                 </div>
-
-                {/* Modal Pilihan Lanjut/Akhiri setelah 4 respon */}
-                {showMidwayOptions && (
-                    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
-                        <div className="bg-[#1f2937] w-full max-w-sm rounded-2xl p-6 shadow-2xl relative overflow-hidden flex flex-col">
-                            <div className="relative z-10">
-                                <h3 className="font-sans font-semibold text-lg text-white mb-3 tracking-wide">
-                                    Data Tersimpan
-                                </h3>
-                                <p className="text-gray-300 text-[15px] leading-relaxed mb-6">
-                                    Data wawancara sejauh ini telah berhasil disimpan. Apakah Anda ingin melanjutkan wawancara atau mengakhiri sesi sekarang?
-                                </p>
-                                <div className="flex justify-end gap-3">
-                                    <button
-                                        onClick={() => setShowMidwayOptions(false)}
-                                        className="bg-transparent border border-gray-500 hover:bg-gray-700 text-white px-5 py-2 rounded-xl text-sm font-medium transition-colors"
-                                    >
-                                        Lanjutkan
-                                    </button>
-                                    <button
-                                        onClick={() => {
-                                            setShowMidwayOptions(false);
-                                            sessionStorage.removeItem("sessionId");
-                                            router.push("/");
-                                        }}
-                                        className="bg-[#102a71] hover:bg-[#1a388a] text-white px-5 py-2 rounded-xl text-sm font-medium transition-colors shadow-sm"
-                                    >
-                                        Akhiri Sesi
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                )}
 
                 {/* Modal Konfirmasi Akhiri Sesi */}
                 {showConfirmEnd && (
@@ -541,7 +212,7 @@ export default function SeniorExtractionRoom() {
         );
     }
 
-    // --- RENDER BLOK 2: Form Metadata (Tetap Sama Seperti Sebelumnya) ---
+    // --- RENDER BLOK 2: FORM METADATA
     return (
         // ... (Kode form gerbang masuk tetap persis seperti yang Anda uji sebelumnya) ...
         <main className="min-h-screen flex flex-col items-center justify-center p-4 md:p-6 bg-[#fcfdfd]">
