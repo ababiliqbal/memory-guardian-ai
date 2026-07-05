@@ -1,6 +1,13 @@
 "use client";
+
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+
+// ==========================================
+// KONSTANTA SISTEM
+// ==========================================
+const MAX_RECORDING_TIME = 120; // Maksimal durasi rekaman (dalam detik)
+const MIN_AUDIO_SIZE = 1500;    // Minimal ukuran file (byte) untuk mencegah pengiriman audio kosong
 
 interface Message {
     id: string;
@@ -10,9 +17,21 @@ interface Message {
 
 export function useSeniorExtraction() {
     const router = useRouter();
+
+    // ==========================================
+    // 1. STATE & REFERENSI (REFS)
+    // ==========================================
     const [sessionId, setSessionId] = useState<string | null>(null);
+    const [isFormMounted, setIsFormMounted] = useState(false);
+
+    // State Navigasi & Status Layar
     const [isChatMode, setIsChatMode] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
+    const [modalMessage, setModalMessage] = useState<string | null>(null);
+    const [showConfirmEnd, setShowConfirmEnd] = useState(false);
+    const [isSessionSaved, setIsSessionSaved] = useState(false);
+
+    // State Data Profil
     const [formData, setFormData] = useState({
         jenjang: "SMK",
         nama: "",
@@ -21,38 +40,44 @@ export function useSeniorExtraction() {
         consent: false,
     });
 
+    // State Ruang Obrolan & Sintesis AI
     const [messages, setMessages] = useState<Message[]>([]);
     const [inputText, setInputText] = useState("");
-    const [isRecording, setIsRecording] = useState(false);
-    const [recordingTime, setRecordingTime] = useState(120);
-    const [isTranscribing, setIsTranscribing] = useState(false);
     const [isAiTyping, setIsAiTyping] = useState(false);
     const [isExtracting, setIsExtracting] = useState(false);
-    const [modalMessage, setModalMessage] = useState<string | null>(null);
-    const [showConfirmEnd, setShowConfirmEnd] = useState(false);
-    const [isFormMounted, setIsFormMounted] = useState(false);
+
+    // State Perekam Suara (Voice Note)
+    const [isRecording, setIsRecording] = useState(false);
+    const [recordingTime, setRecordingTime] = useState(MAX_RECORDING_TIME);
+    const [isTranscribing, setIsTranscribing] = useState(false);
+
+    // Refs
     const messagesEndRef = useRef<HTMLDivElement>(null);
-
-
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
     const audioChunksRef = useRef<Blob[]>([]);
     const timerRef = useRef<NodeJS.Timeout | null>(null);
 
+    // ==========================================
+    // 2. LIFECYCLE EFFECTS
+    // ==========================================
     useEffect(() => {
         const currentSession = sessionStorage.getItem("sessionId");
-        if (!currentSession) router.push("/");
-        else setSessionId(currentSession);
+        if (!currentSession) {
+            router.push("/");
+        } else {
+            setSessionId(currentSession);
+        }
 
         const timer = setTimeout(() => setIsFormMounted(true), 100);
         return () => clearTimeout(timer);
     }, [router]);
 
-
+    // Menggulir ke pesan paling bawah secara otomatis
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }, [messages]);
 
-
+    // Peregangan otomatis textarea (Anti-Truncation)
     useEffect(() => {
         const textarea = document.getElementById("chat-input");
         if (textarea) {
@@ -61,20 +86,24 @@ export function useSeniorExtraction() {
         }
     }, [inputText]);
 
-
+    // Pemutus otomatis rekaman jika batas waktu habis
     useEffect(() => {
         if (recordingTime <= 0 && isRecording) {
             stopRecording();
-            setModalMessage("Batas waktu 2 menit telah habis. Sistem sedang memproses rekaman Anda...");
+            setModalMessage("Batas waktu rekaman telah habis. Sistem sedang memproses suara Anda...");
         }
     }, [recordingTime, isRecording]);
 
+    // ==========================================
+    // 3. HANDLER FORM METADATA
+    // ==========================================
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const { name, value, type } = e.target;
 
-
-        if (name === "nama" && /\d/.test(value)) {
-            return;
+        // Validasi ketat nama: Hanya mengizinkan huruf, spasi, titik, dan petik tunggal
+        if (name === "nama" && value !== "") {
+            const nameRegex = /^[a-zA-Z\s\.']*$/;
+            if (!nameRegex.test(value)) return;
         }
 
         const checked = type === "checkbox" ? (e.target as HTMLInputElement).checked : undefined;
@@ -83,7 +112,9 @@ export function useSeniorExtraction() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!formData.consent) return setModalMessage("Mohon centang kotak persetujuan etis.");
+        if (!formData.consent) {
+            return setModalMessage("Mohon centang kotak persetujuan etis.");
+        }
         setIsLoading(true);
 
         try {
@@ -95,7 +126,6 @@ export function useSeniorExtraction() {
             const result = await response.json();
 
             if (result.success) {
-                // Memicu pesan selamat datang saat masuk mode chat
                 setMessages([
                     {
                         id: Date.now().toString(),
@@ -104,15 +134,19 @@ export function useSeniorExtraction() {
                     },
                 ]);
                 setIsChatMode(true);
-            } else setModalMessage("Gagal: " + result.message);
+            } else {
+                setModalMessage("Gagal: " + result.message);
+            }
         } catch (error) {
-            setModalMessage("Gagal terhubung ke server.");
+            setModalMessage("Gagal terhubung ke server institusi.");
         } finally {
             setIsLoading(false);
         }
     };
 
-    // --- LOGIKA PEREKAM SUARA (Voice Note) ---
+    // ==========================================
+    // 4. HANDLER PEREKAM SUARA (AUDIO PIPELINE)
+    // ==========================================
     const startRecording = async () => {
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -127,26 +161,28 @@ export function useSeniorExtraction() {
             mediaRecorder.onstop = async () => {
                 stream.getTracks().forEach((track) => track.stop());
                 const audioBlob = new Blob(audioChunksRef.current, { type: "audio/webm" });
+
+                // Pencegahan pengiriman audio kosong/terlalu singkat ke API
+                if (audioBlob.size < MIN_AUDIO_SIZE) {
+                    setModalMessage("Durasi rekaman terlalu singkat. Mohon ulangi kembali.");
+                    return;
+                }
                 await processAudio(audioBlob);
             };
 
             mediaRecorder.start();
             setIsRecording(true);
+            setRecordingTime(MAX_RECORDING_TIME);
 
-            // Ubah angka ini ke 10 atau 15 detik saja untuk keperluan testing cepat
-            setRecordingTime(120);
-
-            // Timer murni penghitung mundur
             timerRef.current = setInterval(() => {
                 setRecordingTime((prev) => prev - 1);
             }, 1000);
         } catch (error) {
-            setModalMessage("Izin mikrofon ditolak atau perangkat tidak mendukung.");
+            setModalMessage("Izin mikrofon ditolak atau perangkat keras tidak mendukung.");
         }
     };
 
     const stopRecording = () => {
-        // Validasi tambahan agar tidak memicu error jika API hardware sudah mati
         if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
             mediaRecorderRef.current.stop();
         }
@@ -159,7 +195,6 @@ export function useSeniorExtraction() {
         else startRecording();
     };
 
-    // Pemrosesan Audio ke API Whisper
     const processAudio = async (audioBlob: Blob) => {
         setIsTranscribing(true);
         const formDataPayload = new FormData();
@@ -173,43 +208,41 @@ export function useSeniorExtraction() {
             const result = await response.json();
 
             if (result.success) {
-                // Tambahkan hasil teks dari suara ke dalam kolom input
                 setInputText((prev) => (prev ? prev + " " + result.text : result.text));
             } else {
-                // MEMUNCULKAN ERROR ASLI DARI BACKEND
                 setModalMessage("Gagal menyalin suara: " + result.message);
             }
         } catch (error) {
-            setModalMessage("Koneksi terputus. Gagal menyalin suara.");
+            setModalMessage("Koneksi terputus. Gagal memproses data suara.");
         } finally {
             setIsTranscribing(false);
         }
     };
 
-    // Format Timer M:SS
     const formatTime = (seconds: number) => {
         const m = Math.floor(seconds / 60);
         const s = seconds % 60;
         return `${m}:${s < 10 ? "0" : ""}${s}`;
     };
 
-    // Handler Kirim Pesan Teks 
+    // ==========================================
+    // 5. HANDLER PESAN & SINTESIS AI
+    // ==========================================
     const handleSendMessage = async () => {
         if (!inputText.trim()) return;
 
         const userText = inputText.trim();
         setInputText("");
 
-
         const updatedMessages = [
             ...messages,
             { id: Date.now().toString(), sender: "user" as const, text: userText },
         ];
+
         setMessages(updatedMessages);
         setIsAiTyping(true);
 
         try {
-
             const response = await fetch("/api/chat", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -222,7 +255,6 @@ export function useSeniorExtraction() {
             const result = await response.json();
 
             if (result.success) {
-                // 3. Tambahkan balasan AI ke layar
                 setMessages((prev) => [
                     ...prev,
                     { id: Date.now().toString(), sender: "ai", text: result.text },
@@ -231,27 +263,27 @@ export function useSeniorExtraction() {
                 setModalMessage("Kecerdasan buatan gagal merespons. Silakan coba lagi.");
             }
         } catch (error) {
-            setModalMessage("Koneksi terputus saat menghubungi AI.");
+            setModalMessage("Koneksi terputus saat menghubungi mesin AI.");
         } finally {
             setIsAiTyping(false);
         }
     };
 
+    // ==========================================
+    // 6. HANDLER TERMINASI & PENYIMPANAN
+    // ==========================================
     const handleManualEndClick = () => {
         const userMessageCount = messages.filter((m) => m.sender === "user").length;
         if (userMessageCount === 0) {
-            setModalMessage("Belum ada pengalaman atau taktik yang Anda bagikan di sesi ini.");
-            return;
+            return setModalMessage("Belum ada pengalaman atau taktik yang Anda bagikan di sesi ini.");
         }
         setShowConfirmEnd(true);
     };
 
     const handleEndSession = async () => {
-        // Validasi pencegahan simpan data kosong
         const userMessageCount = messages.filter((m) => m.sender === "user").length;
         if (userMessageCount === 0) {
-            setModalMessage("Belum ada pengalaman atau taktik yang Anda bagikan di sesi ini.");
-            return;
+            return setModalMessage("Belum ada pengalaman atau taktik yang Anda bagikan di sesi ini.");
         }
 
         setIsExtracting(true);
@@ -271,8 +303,7 @@ export function useSeniorExtraction() {
 
             if (result.success) {
                 setModalMessage("Kearifan pedagogis Anda telah berhasil diabadikan. Terima kasih atas dedikasi Anda!");
-                sessionStorage.removeItem("sessionId"); // Pembersihan cache sisi klien
-                router.push("/"); // Evakuasi navigasi kembali ke Portal Utama
+                setIsSessionSaved(true);
             } else {
                 setModalMessage("Terjadi hambatan penyimpanan: " + result.message);
             }
@@ -309,5 +340,6 @@ export function useSeniorExtraction() {
         handleManualEndClick,
         handleEndSession,
         formatTime,
+        isSessionSaved,
     };
 }
