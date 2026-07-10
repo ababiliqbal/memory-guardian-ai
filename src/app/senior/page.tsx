@@ -10,12 +10,13 @@ export default function SeniorExtractionRoom() {
         modalMessage, setModalMessage, showConfirmEnd, setShowConfirmEnd,
         isFormMounted, messagesEndRef,
         handleInputChange, handleSubmit, toggleRecording, handleSendMessage,
-        handleManualEndClick, handleEndSession, formatTime
+        handleManualEndClick, handleEndSession, formatTime,
+        showDuplicatePrompt, setShowDuplicatePrompt, duplicateSessionIds, proceedWithSubmission
     } = useSeniorExtraction();
 
-    // Evaluasi kelengkapan sesi berdasarkan jumlah interaksi (Min. 2 siklus untuk MVP)
+    // Evaluasi kelengkapan sesi berdasarkan jumlah interaksi
     const userMessageCount = messages.filter((m) => m.sender === "user").length;
-    const isSessionComplete = userMessageCount >= 4 && !isAiTyping;
+    const isSessionComplete = userMessageCount >= 10 && !isAiTyping;
 
     return (
         <>
@@ -208,7 +209,7 @@ export default function SeniorExtractionRoom() {
                             </div>
                             <div className="space-y-2.5">
                                 <label className="text-sm font-semibold text-slate-700">Mata Pelajaran Spesifik</label>
-                                <input type="text" name="mapel" required value={formData.mapel} onChange={handleInputChange} placeholder="Misal: Biologi, Matematika Peminatan, dll." className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors text-slate-700" />
+                                <input type="text" name="mapel" required value={formData.mapel} onChange={handleInputChange} placeholder="Misal: Basis Data, Pemrograman Web, dll." className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-colors text-slate-700" />
                             </div>
                             <hr className="border-slate-100 my-8" />
                             <div className="flex items-start gap-4 p-5 bg-blue-50/50 rounded-xl border border-blue-100/50">
@@ -259,6 +260,39 @@ export default function SeniorExtractionRoom() {
                                     className="bg-[#102a71] hover:bg-[#1a388a] text-white px-6 py-2 rounded-xl text-sm font-medium transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-[#102a71] focus:ring-offset-2 focus:ring-offset-[#1f2937]"
                                 >
                                     Oke
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal Konfirmasi Duplikat Data */}
+            {showDuplicatePrompt && (
+                <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+                    <div className="bg-[#1f2937] w-full max-w-sm rounded-2xl p-6 shadow-2xl relative overflow-hidden flex flex-col">
+                        <div className="relative z-10">
+                            <h3 className="font-sans font-semibold text-lg text-white mb-3 tracking-wide">
+                                Data Sudah Ada
+                            </h3>
+                            <p className="text-gray-300 text-[15px] leading-relaxed mb-6">
+                                Data dengan nama dan mata pelajaran ini sudah ada. Apakah Anda ingin melanjutkan? Jika melanjutkan, data sebelumnya akan dihapus dan digantikan dengan data baru.
+                            </p>
+                            <div className="flex justify-end gap-3">
+                                <button
+                                    onClick={() => setShowDuplicatePrompt(false)}
+                                    className="bg-transparent border border-gray-500 hover:bg-gray-700 text-white px-5 py-2 rounded-xl text-sm font-medium transition-colors"
+                                >
+                                    Tidak
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        setShowDuplicatePrompt(false);
+                                        proceedWithSubmission(duplicateSessionIds);
+                                    }}
+                                    className="bg-[#102a71] hover:bg-[#1a388a] text-white px-5 py-2 rounded-xl text-sm font-medium transition-colors shadow-sm"
+                                >
+                                    Lanjutkan
                                 </button>
                             </div>
                         </div>

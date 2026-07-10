@@ -12,10 +12,10 @@ export default function JuniorSynthesisPage() {
     const [ragResult, setRagResult] = useState<string | null>(null);
     const [sources, setSources] = useState<any[]>([]);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
-    
+
     // UI State for transitions
     const [hasSearched, setHasSearched] = useState(false);
-    
+
     // Typewriter State
     const [isTyping, setIsTyping] = useState(false);
     const [displayedRagResult, setDisplayedRagResult] = useState("");
@@ -112,7 +112,7 @@ export default function JuniorSynthesisPage() {
             {/* Header Minimalis & Profesional */}
             <header className="px-6 py-4 bg-white/70 backdrop-blur-md border-b border-stone-200 flex justify-between items-center sticky top-0 z-50 transition-all">
                 <h1 className="text-lg font-semibold tracking-tight text-stone-800 flex items-center gap-2">
-                    Memory Guardian
+                    Memory Guardian AI
                 </h1>
                 <button
                     onClick={() => router.push("/")}
@@ -126,9 +126,8 @@ export default function JuniorSynthesisPage() {
             <main className={`max-w-3xl mx-auto px-6 transition-all duration-[1200ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] flex flex-col items-center ${hasSearched ? "py-8" : "py-12 md:py-16"} ${isMounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-12"}`}>
 
                 {/* Judul & Instruksi - Menghilang saat mencari */}
-                <div className={`text-center overflow-hidden transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)] ${
-                    hasSearched ? "opacity-0 max-h-0 scale-95 mb-0" : "opacity-100 max-h-[500px] scale-100 mb-10"
-                }`}>
+                <div className={`text-center overflow-hidden transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)] ${hasSearched ? "opacity-0 max-h-0 scale-95 mb-0" : "opacity-100 max-h-[500px] scale-100 mb-10"
+                    }`}>
                     <h2 className="text-3xl md:text-4xl font-bold text-stone-900 mb-4 tracking-tight">Ruang Sintesis Pedagogis</h2>
                     <p className="text-stone-600 max-w-xl mx-auto leading-relaxed text-lg">
                         Ceritakan kendala spesifik yang Anda hadapi di ruang kelas. AI kami akan mencari solusi taktis dari pengalaman para pendidik senior yang telah melewati masalah serupa.
@@ -137,19 +136,17 @@ export default function JuniorSynthesisPage() {
 
                 {/* Natural Language Search Bar */}
                 <form onSubmit={handleSearch} className={`w-full relative flex flex-col items-end group z-20 transition-all duration-1000 delay-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${isMounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}>
-                    <div className={`w-full relative bg-white transition-all duration-500 ease-out overflow-hidden ${
-                        hasSearched 
-                        ? "shadow-sm border border-stone-200 rounded-xl focus-within:border-stone-400 focus-within:ring-2 focus-within:ring-stone-900/5" 
-                        : "shadow-xl shadow-stone-200/50 border border-stone-200 rounded-2xl focus-within:border-stone-400 focus-within:ring-4 focus-within:ring-stone-900/5"
-                    }`}>
+                    <div className={`w-full relative bg-white transition-all duration-500 ease-out overflow-hidden ${hasSearched
+                            ? "shadow-sm border border-stone-200 rounded-xl focus-within:border-stone-400 focus-within:ring-2 focus-within:ring-stone-900/5"
+                            : "shadow-xl shadow-stone-200/50 border border-stone-200 rounded-2xl focus-within:border-stone-400 focus-within:ring-4 focus-within:ring-stone-900/5"
+                        }`}>
                         <textarea
                             ref={textareaRef}
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
                             placeholder="Contoh: Bagaimana cara menangani siswa kelas 11 yang sering mengantuk saat pelajaran di jam siang?"
-                            className={`w-full bg-transparent text-stone-800 placeholder:text-stone-400 focus:outline-none resize-none transition-all duration-200 overflow-y-auto max-h-[250px] ${
-                                hasSearched ? "p-4 text-base min-h-[60px]" : "p-5 md:p-6 text-lg min-h-[72px]"
-                            }`}
+                            className={`w-full bg-transparent text-stone-800 placeholder:text-stone-400 focus:outline-none resize-none transition-all duration-200 overflow-y-auto max-h-[250px] ${hasSearched ? "p-4 text-base min-h-[60px]" : "p-5 md:p-6 text-lg min-h-[72px]"
+                                }`}
                             rows={1}
                         />
                     </div>
@@ -164,11 +161,10 @@ export default function JuniorSynthesisPage() {
                     <button
                         type="submit"
                         disabled={!query.trim() || isLoading}
-                        className={`mt-4 font-medium transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed ${
-                            hasSearched 
-                            ? "px-5 py-2.5 bg-stone-900 text-white hover:bg-stone-800 rounded-lg shadow-sm text-sm" 
-                            : "px-8 py-3.5 bg-stone-900 text-white hover:bg-stone-800 rounded-xl shadow-md hover:shadow-lg text-base"
-                        }`}
+                        className={`mt-4 font-medium transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed ${hasSearched
+                                ? "px-5 py-2.5 bg-stone-900 text-white hover:bg-stone-800 rounded-lg shadow-sm text-sm"
+                                : "px-8 py-3.5 bg-stone-900 text-white hover:bg-stone-800 rounded-xl shadow-md hover:shadow-lg text-base"
+                            }`}
                     >
                         {isLoading ? (
                             <>
@@ -182,10 +178,9 @@ export default function JuniorSynthesisPage() {
                 </form>
 
                 {/* Output Area - Muncul perlahan di bawah setelah pencarian */}
-                <div className={`w-full transition-all duration-700 ease-out ${
-                    hasSearched ? "opacity-100 translate-y-0 mt-8" : "opacity-0 translate-y-8 pointer-events-none absolute"
-                }`}>
-                    
+                <div className={`w-full transition-all duration-700 ease-out ${hasSearched ? "opacity-100 translate-y-0 mt-8" : "opacity-0 translate-y-8 pointer-events-none absolute"
+                    }`}>
+
                     {/* Skeleton Loader while loading */}
                     {isLoading && !ragResult && (
                         <div className="w-full space-y-6 animate-pulse mt-4">
@@ -211,16 +206,15 @@ export default function JuniorSynthesisPage() {
                                             Solusi Taktis
                                         </h3>
                                     </div>
-                                    <p 
+                                    <p
                                         onClick={isTyping ? handleSkipTyping : undefined}
-                                        className={`text-xs italic leading-relaxed transition-colors duration-300 ${
-                                            isTyping 
-                                            ? "text-blue-500 cursor-pointer hover:text-blue-600 font-medium animate-pulse" 
-                                            : "text-stone-400"
-                                        }`}
+                                        className={`text-xs italic leading-relaxed transition-colors duration-300 ${isTyping
+                                                ? "text-blue-500 cursor-pointer hover:text-blue-600 font-medium animate-pulse"
+                                                : "text-stone-400"
+                                            }`}
                                     >
-                                        {isTyping 
-                                            ? "Sedang memikirkan solusi... (Klik di sini untuk skip animasi)" 
+                                        {isTyping
+                                            ? "Sedang memikirkan solusi... (Klik di sini untuk skip animasi)"
                                             : "*Keterangan: Solusi di bawah ini dirumuskan secara otomatis oleh sistem dengan mensintesis kebijaksanaan dan pengalaman dari para pendidik senior."}
                                     </p>
                                 </div>
@@ -269,8 +263,8 @@ export default function JuniorSynthesisPage() {
                                             </div>
 
                                             {/* Wadah Kutipan yang bisa diklik */}
-                                            <div 
-                                                className="relative flex-grow py-1 cursor-pointer group/quote mt-1" 
+                                            <div
+                                                className="relative flex-grow py-1 cursor-pointer group/quote mt-1"
                                                 onClick={() => setActiveQuoteIndex(index)}
                                             >
                                                 <p className="text-sm text-stone-600 leading-relaxed line-clamp-4 relative italic before:content-['\201C'] before:text-2xl before:text-stone-300 before:absolute before:-top-2 before:-left-1 pl-4 group-hover/quote:text-stone-800 transition-colors">
@@ -303,7 +297,7 @@ export default function JuniorSynthesisPage() {
 
             {/* Modal Popup Kutipan Lengkap */}
             {activeQuoteIndex !== null && sources[activeQuoteIndex] && (
-                <div 
+                <div
                     className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm animate-fade-in-up cursor-pointer"
                     onClick={() => setActiveQuoteIndex(null)}
                 >

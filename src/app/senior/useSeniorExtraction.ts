@@ -30,6 +30,8 @@ export function useSeniorExtraction() {
     const [modalMessage, setModalMessage] = useState<string | null>(null);
     const [showConfirmEnd, setShowConfirmEnd] = useState(false);
     const [isSessionSaved, setIsSessionSaved] = useState(false);
+    const [showDuplicatePrompt, setShowDuplicatePrompt] = useState(false);
+    const [duplicateSessionIds, setDuplicateSessionIds] = useState<string[]>([]);
 
     // State Data Profil
     const [formData, setFormData] = useState({
@@ -110,18 +112,13 @@ export function useSeniorExtraction() {
         setFormData((prev) => ({ ...prev, [name]: type === "checkbox" ? checked : value }));
     };
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!formData.consent) {
-            return setModalMessage("Mohon centang kotak persetujuan etis.");
-        }
+    const proceedWithSubmission = async (deleteSessionIds: string[] = []) => {
         setIsLoading(true);
-
         try {
             const response = await fetch("/api/session/update", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ sessionId, ...formData }),
+                body: JSON.stringify({ sessionId, ...formData, deleteSessionIds }),
             });
             const result = await response.json();
 
@@ -130,7 +127,7 @@ export function useSeniorExtraction() {
                     {
                         id: Date.now().toString(),
                         sender: "ai",
-                        text: `Halo Bapak/Ibu ${formData.nama}. Mengajar ${formData.mapel} di jenjang ${formData.jenjang} selama ${formData.lamaMengajar} tahun tentu memberikan banyak suka duka. Bisa ceritakan satu momen atau tantangan paling sulit yang pernah Bapak/Ibu hadapi saat menangani perilaku siswa di kelas, dan bagaimana Bapak/Ibu berhasil mengatasinya?`,
+                        text: `Halo Bapak/Ibu ${formData.nama}. Mengajar ${formData.mapel} di jenjang SMK selama ${formData.lamaMengajar} tahun pastinya memberikan Bapak/Ibu banyak strategi andalan yang mungkin tidak ada di buku teks. Bisa ceritakan satu pengalaman paling menarik terkait cara Bapak/Ibu mengajar, menentukan standar materi (seperti pemilihan teknologi/framework), atau saat menghadapi tantangan spesifik di kelas/laboratorium? Kami sangat ingin tahu bagaimana Bapak/Ibu menyelesaikannya.`,
                     },
                 ]);
                 setIsChatMode(true);
@@ -140,6 +137,36 @@ export function useSeniorExtraction() {
         } catch (error) {
             setModalMessage("Gagal terhubung ke server institusi.");
         } finally {
+            setIsLoading(false);
+            setShowDuplicatePrompt(false);
+        }
+    };
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!formData.consent) {
+            return setModalMessage("Mohon centang kotak persetujuan etis.");
+        }
+        setIsLoading(true);
+
+        try {
+            const checkResponse = await fetch("/api/session/check", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ nama: formData.nama, mapel: formData.mapel }),
+            });
+            const checkResult = await checkResponse.json();
+
+            if (checkResult.success && checkResult.exists) {
+                setDuplicateSessionIds(checkResult.sessionIds);
+                setShowDuplicatePrompt(true);
+                setIsLoading(false);
+                return;
+            }
+
+            await proceedWithSubmission();
+        } catch (error) {
+            setModalMessage("Gagal mengecek data ke server institusi.");
             setIsLoading(false);
         }
     };
@@ -242,6 +269,8 @@ export function useSeniorExtraction() {
         setMessages(updatedMessages);
         setIsAiTyping(true);
 
+        const userMessageCount = updatedMessages.filter((m) => m.sender === "user").length;
+
         try {
             const response = await fetch("/api/chat", {
                 method: "POST",
@@ -255,10 +284,8 @@ export function useSeniorExtraction() {
             const result = await response.json();
 
             if (result.success) {
-                setMessages((prev) => [
-                    ...prev,
-                    { id: Date.now().toString(), sender: "ai", text: result.text },
-                ]);
+                const aiMessage = { id: Date.now().toString(), sender: "ai" as const, text: result.text };
+                setMessages((prev) => [...prev, aiMessage]);
             } else {
                 setModalMessage("Kecerdasan buatan gagal merespons. Silakan coba lagi.");
             }
@@ -274,14 +301,15 @@ export function useSeniorExtraction() {
     // ==========================================
     const handleManualEndClick = () => {
         const userMessageCount = messages.filter((m) => m.sender === "user").length;
-        if (userMessageCount === 0) {
-            return setModalMessage("Belum ada pengalaman atau taktik yang Anda bagikan di sesi ini.");
+        if (userMessageCount < 8) {
+            return setModalMessage("Sesi belum bisa diakhiri. Minimal harus ada 8 interaksi percakapan agar data dapat tersimpan.");
         }
         setShowConfirmEnd(true);
     };
 
-    const handleEndSession = async () => {
-        const userMessageCount = messages.filter((m) => m.sender === "user").length;
+    const handleEndSession = async (finalMessages?: Message[] | any) => {
+        const msgs = Array.isArray(finalMessages) ? finalMessages : messages;
+        const userMessageCount = msgs.filter((m) => m.sender === "user").length;
         if (userMessageCount === 0) {
             return setModalMessage("Belum ada pengalaman atau taktik yang Anda bagikan di sesi ini.");
         }
@@ -295,7 +323,7 @@ export function useSeniorExtraction() {
                 body: JSON.stringify({
                     sessionId,
                     metadata: formData,
-                    messages,
+                    messages: msgs,
                 }),
             });
 
@@ -341,5 +369,9 @@ export function useSeniorExtraction() {
         handleEndSession,
         formatTime,
         isSessionSaved,
+        showDuplicatePrompt,
+        setShowDuplicatePrompt,
+        duplicateSessionIds,
+        proceedWithSubmission,
     };
 }

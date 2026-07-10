@@ -6,7 +6,7 @@ export async function POST(req: Request) {
     try {
         const { messages, metadata } = await req.json();
         const userMessageCount = messages.filter((m: any) => m.sender === "user").length;
-        const isFinalCycle = userMessageCount >= 4; // Kunci keras di 4 siklus
+        const isFinalCycle = userMessageCount >= 10; // Kunci keras di 10 siklus
 
         if (!process.env.GOOGLE_API_KEY) {
             throw new Error("FATAL: Kunci API Google tidak ditemukan di environment variables.");
@@ -32,12 +32,12 @@ export async function POST(req: Request) {
         3. Fokuskan penggalian pada taktik manajemen kelas, metode pengajaran inovatif, atau cara menangani konflik siswa.`;
 
         if (isFinalCycle) {
-            systemInstruction += `\n\n=== STATUS SIKLUS: TERAKHIR (KE-4) ===
+            systemInstruction += `\n\n=== STATUS SIKLUS: TERAKHIR (KE-10) ===
             INSTRUKSI WAJIB:
             1. JANGAN memberikan pertanyaan lanjutan apa pun.
             2. Berikan apresiasi yang tulus atas kearifan dan waktu yang telah dibagikan oleh narasumber.
             3. Buatlah rangkuman singkat (1-2 kalimat) tentang kebijaksanaan utama dari cerita mereka hari ini.
-            4. Akhiri respons Anda dengan kalimat penutup yang persis seperti ini: "Sesi ekstraksi pengalaman telah selesai. Silakan tekan tombol 'Akhiri Sesi & Simpan' di bagian atas layar untuk menyimpan kearifan Bapak/Ibu ke dalam sistem."`;
+            4. Akhiri respons Anda dengan kalimat penutup yang persis seperti ini: "Sesi ekstraksi pengalaman telah selesai. Silakan tekan tombol 'Simpan Permanen & Akhiri Sesi' di bagian bawah layar untuk menyimpan kearifan Bapak/Ibu ke dalam sistem."`;
         } else {
             systemInstruction += `\n\n=== STATUS SIKLUS: AKTIF ===
             INSTRUKSI WAJIB:
