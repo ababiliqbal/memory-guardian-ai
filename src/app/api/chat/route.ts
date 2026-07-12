@@ -48,7 +48,7 @@ export async function POST(req: Request) {
             2. Jaga respons agar singkat, to-the-point, dan tidak bertele-tele.`;
         }
 
-        const langchainMessages = [new SystemMessage({ content: systemInstruction })];
+        const langchainMessages: (SystemMessage | HumanMessage | AIMessage)[] = [new SystemMessage({ content: systemInstruction })];
 
         messages.forEach((msg: any) => {
             if (msg.sender === "user") {
