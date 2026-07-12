@@ -2,21 +2,24 @@ import { NextResponse } from "next/server";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { HumanMessage, SystemMessage, AIMessage } from "@langchain/core/messages";
 
+export const maxDuration = 60;
+
 export async function POST(req: Request) {
     try {
         const { messages, metadata } = await req.json();
         const userMessageCount = messages.filter((m: any) => m.sender === "user").length;
-        const isFinalCycle = userMessageCount >= 10; // Kunci keras di 10 siklus
+        const isFinalCycle = userMessageCount >= 10;
 
-        if (!process.env.GOOGLE_API_KEY) {
-            throw new Error("FATAL: Kunci API Google tidak ditemukan di environment variables.");
+        const geminiKeysString = process.env.GEMINI_API_KEYS;
+        if (!geminiKeysString) {
+            throw new Error("FATAL: Kunci API GEMINI_API_KEYS tidak ditemukan di environment variables.");
         }
 
-        const llm = new ChatGoogleGenerativeAI({
-            model: "gemini-2.5-flash",
-            apiKey: process.env.GOOGLE_API_KEY,
-            temperature: 0.7,
-        });
+        const geminiKeys = geminiKeysString.split(",").map(key => key.trim()).filter(key => key.length > 0);
+
+        if (geminiKeys.length === 0) {
+            throw new Error("FATAL: Format GEMINI_API_KEYS kosong atau tidak valid.");
+        }
 
         let systemInstruction = `Anda adalah AI Pewawancara Empatik bernama 'Memory Guardian'. Tugas Anda adalah menggali 'tacit knowledge' (pengalaman tak tertulis, kebijaksanaan, dan taktik praktis) dari seorang pendidik senior.
 
@@ -55,16 +58,45 @@ export async function POST(req: Request) {
             }
         });
 
-        const response = await llm.invoke(langchainMessages);
+        let responseText = null;
+        let lastError = null;
 
-        const responseText = typeof response.content === 'string'
-            ? response.content
-            : JSON.stringify(response.content);
+        for (let i = 0; i < geminiKeys.length; i++) {
+            const currentKey = geminiKeys[i];
 
+            try {
+                const llm = new ChatGoogleGenerativeAI({
+                    model: "gemini-2.5-flash",
+                    apiKey: currentKey,
+                    temperature: 0.7,
+                    maxRetries: 0,
+                });
+
+                const response = await llm.invoke(langchainMessages);
+
+                responseText = typeof response.content === 'string'
+                    ? response.content
+                    : JSON.stringify(response.content);
+
+                break;
+
+            } catch (error: any) {
+                console.warn(`[Rotasi API] Kunci Gemini ke-${i + 1} gagal memproses. Beralih ke kunci berikutnya...`);
+                lastError = error;
+            }
+        }
+
+        if (!responseText) {
+            console.error("Semua kunci Gemini mengalami limit atau gagal total:", lastError);
+            return NextResponse.json(
+                { success: false, message: "Lalu lintas sistem AI sedang tinggi. Mohon tunggu beberapa saat dan coba lagi." },
+                { status: 500 }
+            );
+        }
         return NextResponse.json({ success: true, text: responseText }, { status: 200 });
 
     } catch (error: any) {
-        console.error("Kesalahan AI Chat API:", error);
+        console.error("Kesalahan Sistem AI API:", error);
         return NextResponse.json(
             { success: false, message: "Gagal memproses kecerdasan buatan." },
             { status: 500 }

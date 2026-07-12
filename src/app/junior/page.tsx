@@ -137,8 +137,8 @@ export default function JuniorSynthesisPage() {
                 {/* Natural Language Search Bar */}
                 <form onSubmit={handleSearch} className={`w-full relative flex flex-col items-end group z-20 transition-all duration-1000 delay-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${isMounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}>
                     <div className={`w-full relative bg-white transition-all duration-500 ease-out overflow-hidden ${hasSearched
-                            ? "shadow-sm border border-stone-200 rounded-xl focus-within:border-stone-400 focus-within:ring-2 focus-within:ring-stone-900/5"
-                            : "shadow-xl shadow-stone-200/50 border border-stone-200 rounded-2xl focus-within:border-stone-400 focus-within:ring-4 focus-within:ring-stone-900/5"
+                        ? "shadow-sm border border-stone-200 rounded-xl focus-within:border-stone-400 focus-within:ring-2 focus-within:ring-stone-900/5"
+                        : "shadow-xl shadow-stone-200/50 border border-stone-200 rounded-2xl focus-within:border-stone-400 focus-within:ring-4 focus-within:ring-stone-900/5"
                         }`}>
                         <textarea
                             ref={textareaRef}
@@ -162,8 +162,8 @@ export default function JuniorSynthesisPage() {
                         type="submit"
                         disabled={!query.trim() || isLoading}
                         className={`mt-4 font-medium transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed ${hasSearched
-                                ? "px-5 py-2.5 bg-stone-900 text-white hover:bg-stone-800 rounded-lg shadow-sm text-sm"
-                                : "px-8 py-3.5 bg-stone-900 text-white hover:bg-stone-800 rounded-xl shadow-md hover:shadow-lg text-base"
+                            ? "px-5 py-2.5 bg-stone-900 text-white hover:bg-stone-800 rounded-lg shadow-sm text-sm"
+                            : "px-8 py-3.5 bg-stone-900 text-white hover:bg-stone-800 rounded-xl shadow-md hover:shadow-lg text-base"
                             }`}
                     >
                         {isLoading ? (
@@ -209,8 +209,8 @@ export default function JuniorSynthesisPage() {
                                     <p
                                         onClick={isTyping ? handleSkipTyping : undefined}
                                         className={`text-xs italic leading-relaxed transition-colors duration-300 ${isTyping
-                                                ? "text-blue-500 cursor-pointer hover:text-blue-600 font-medium animate-pulse"
-                                                : "text-stone-400"
+                                            ? "text-blue-500 cursor-pointer hover:text-blue-600 font-medium animate-pulse"
+                                            : "text-stone-400"
                                             }`}
                                     >
                                         {isTyping

@@ -65,15 +65,14 @@ export async function POST(req: Request) {
             .map((doc: any, index: number) => `Sumber ${index + 1} (${doc.educator_name}, Guru ${doc.subject}, ${doc.institution}):\n"${doc.original_text}"`)
             .join("\n\n");
 
-        if (!process.env.GOOGLE_API_KEY) {
-            throw new Error("Kunci API Google tidak ditemukan.");
+        const geminiKeysString = process.env.GEMINI_API_KEYS;
+        if (!geminiKeysString) {
+            throw new Error("Kunci API GEMINI_API_KEYS tidak ditemukan.");
         }
-
-        const llm = new ChatGoogleGenerativeAI({
-            model: "gemini-2.5-flash",
-            apiKey: process.env.GOOGLE_API_KEY,
-            temperature: 0.1, // Suhu diturunkan lagi mendekati nol absolut
-        });
+        const geminiKeys = geminiKeysString.split(",").map(key => key.trim()).filter(key => key.length > 0);
+        if (geminiKeys.length === 0) {
+            throw new Error("Format GEMINI_API_KEYS kosong atau tidak valid.");
+        }
 
         // PERBAIKAN 2: Arsitektur Prompt Baru dengan 3 Skenario Ketat
         const systemInstruction = `Anda adalah 'Memory Guardian AI', asisten pedagogis eksklusif. Tugas Anda adalah memberikan solusi taktis HANYA berdasarkan konteks pengalaman guru senior yang diberikan.
@@ -92,10 +91,38 @@ export async function POST(req: Request) {
             new HumanMessage({ content: `Pertanyaan Guru Muda: ${query}` })
         ];
 
-        const response = await llm.invoke(langchainMessages);
-        const responseText = typeof response.content === 'string'
-            ? response.content
-            : JSON.stringify(response.content);
+        let responseText = null;
+        let lastError = null;
+
+        for (let i = 0; i < geminiKeys.length; i++) {
+            const currentKey = geminiKeys[i];
+
+            try {
+                const llm = new ChatGoogleGenerativeAI({
+                    model: "gemini-2.5-flash",
+                    apiKey: currentKey,
+                    temperature: 0.1,
+                    maxRetries: 0, // PENTING: Wajib 0 agar tidak nyangkut saat kena limit
+                });
+
+                const response = await llm.invoke(langchainMessages);
+
+                responseText = typeof response.content === 'string'
+                    ? response.content
+                    : JSON.stringify(response.content);
+
+                break; // Hentikan perulangan jika berhasil
+
+            } catch (error: any) {
+                console.warn(`[Rotasi API RAG] Kunci Gemini ke-${i + 1} gagal memproses. Beralih ke kunci berikutnya...`);
+                lastError = error;
+            }
+        }
+
+        if (!responseText) {
+            console.error("Semua kunci Gemini mengalami limit atau gagal total:", lastError);
+            throw new Error("Lalu lintas sistem AI sedang tinggi. Mohon tunggu beberapa saat dan coba lagi.");
+        }
 
         // ==========================================
         // PERBAIKAN 3: Logika Pemutusan Visibilitas (Kartu Hantu)
