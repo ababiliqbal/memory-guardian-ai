@@ -2,15 +2,12 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "../../../lib/supabase";
 import { InferenceClient } from "@huggingface/inference";
 
-// Menginisialisasi klien Hugging Face secara global
 const hf = new InferenceClient(process.env.HF_TOKEN);
 
 export async function POST(req: Request) {
     try {
         const { sessionId, metadata, messages } = await req.json();
 
-        // 1. Isolasi dan Konsolidasi Pengetahuan Eksplisit
-        // Mengekstrak khusus pesan dari pengguna untuk mendapatkan kearifan murni tanpa narasi AI
         const userWisdom = messages
             .filter((m: any) => m.sender === "user")
             .map((m: any) => m.text)
@@ -23,14 +20,12 @@ export async function POST(req: Request) {
             );
         }
 
-        // Menggabungkan profil pendidik sebagai metadata tekstual untuk mempertajam konteks RAG
         const contentToStore = `Profil Pendidik: ${metadata.nama}, Guru ${metadata.mapel}, Jenjang ${metadata.jenjang} (${metadata.lamaMengajar} tahun pengalaman).\n\nPengalaman & Taktik:\n${userWisdom}`;
 
-        // 2. Pemrosesan Vektor Ekstraksi Fitur via Qwen 0.6B
         const output = await hf.featureExtraction({
-            model: "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", // Menggunakan model parameter efisien
+            model: "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
             inputs: contentToStore,
-            provider: "hf-inference", // Memaksa perutean internal server HF untuk stabilitas (mencegah isu fal-ai)
+            provider: "hf-inference",
         });
 
         if (!output) {

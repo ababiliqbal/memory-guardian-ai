@@ -17,9 +17,6 @@ export async function POST(req: Request) {
             );
         }
 
-        // ==========================================
-        // TUGAS 1: QUERY EMBEDDING
-        // ==========================================
         const embeddingOutput = await hf.featureExtraction({
             model: "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
             inputs: query,
